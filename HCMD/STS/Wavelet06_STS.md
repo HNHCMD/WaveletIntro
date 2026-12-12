@@ -1,271 +1,304 @@
-## STS: Wavelet Notebook 06, Temporary Second Frequency
+# STS: Wavelet Notebook 06, Temporary Second Frequency
 
-**Goal**
+## Goal
 
-Create a sixth Jupyter Python notebook extending the educational sequence established by Notebooks 01–05.
+Specify a Jupyter notebook that lets users observe how the Continuous
+Wavelet Transform (CWT) represents a primary oscillation that runs through
+the complete record and a second oscillation that is present only during a
+user-selected interval.
 
-The purpose is to observe how the CWT represents a signal in which:
+The notebook is an observational experiment. Do not predict or explain in
+advance what the temporary component should look like in the CWT.
 
-- one primary oscillation exists throughout the entire record;
-- a second, different-frequency oscillation is added only during a limited interval;
-- ordinary measurement noise may also be present.
-
-This is an observational experiment. Do not predict or explain in advance what the temporary second frequency should look like in the CWT.
-
-### 1. Notebook
+## 1. Notebook
 
 Create:
 
-`Wavelet06_TemporarySecondFrequency.ipynb`
+`Physics/Wavelet06_TemporarySecondFrequency.ipynb`
 
-Do not modify Notebooks 01–05.
+The notebook must run in VS Code with a Python Jupyter kernel. Preserve the
+scientific purpose and educational progression of this notebook. Do not
+modify Notebooks 01–05 or proceed to the spike experiment.
 
-Preserve the general design, interactive controls, plotting conventions, and CWT configuration established by the previous notebooks.
+## 2. Signal
 
-### 2. Signal model
+Use `N = 10000` samples and sample indices `n = 0 ... N-1`.
 
-Use:
+The primary oscillation is present and unchanged throughout the complete
+record:
 
-- `N = 10000`
-- sample index `n = 0 ... N-1`
-- primary amplitude `A1`
-- primary normalized frequency `f1`
-- secondary amplitude `A2`
-- secondary normalized frequency `f2`
-- secondary-component start position `n_start`
-- secondary-component end position `n_end`
-- adjustable noise amplitude
-- fixed random seed
+`S1[n] = A1 * sin(2*pi*f1*n)`
 
-The primary signal exists throughout the entire record:
+The secondary oscillation is present only in the half-open interval
+`n_start <= n < n_end`:
 
-S1[n]=A1sin⁡(2πf1n)S_1[n] = A_1\sin(2\pi f_1 n)S1​[n]=A1​sin(2πf1​n)
-The second signal exists only within:
+`S2[n] = A2 * sin(2*pi*f2*(n - n_start))` within the interval
 
-nstart≤n<nendn_{\text{start}} \le n < n_{\text{end}}nstart​≤n<nend​
-Within that interval:
+`S2[n] = 0` outside the interval
 
-S2[n]=A2sin⁡(2πf2(n−nstart))S_2[n] = A_2\sin(2\pi f_2(n-n_{\text{start}}))S2​[n]=A2​sin(2πf2​(n−nstart​))
-and outside it:
+Combine the components and add noise:
 
-S2[n]=0S_2[n]=0S2​[n]=0
-Generate the clean combined signal:
+`S[n] = S1[n] + S2[n]`
 
-S[n]=S1[n]+S2[n]S[n]=S_1[n]+S_2[n]S[n]=S1​[n]+S2​[n]
-and measured signal:
+`X[n] = S[n] + noise_amplitude * noise_pattern[n]`
 
-X[n]=S[n]+ϵ[n]X[n]=S[n]+\epsilon[n]X[n]=S[n]+ϵ[n]
-using the same deterministic Gaussian-noise approach as the previous notebooks.
+Generate one fixed unit-variance noise pattern per notebook execution:
 
-### 3. Critical scientific constraint
+`noise_pattern = np.random.default_rng(12345).standard_normal(N)`
 
-The primary oscillation must remain completely unchanged throughout the experiment.
+Reuse this same pattern after every control change. The noise-amplitude
+control scales the pattern and must not generate a new realization.
 
-Do not introduce:
+The primary component must remain a constant-amplitude, constant-frequency,
+constant-phase sinusoid throughout the record. Do not introduce any primary
+component change. The only intentional event is the temporary addition and
+removal of the second oscillation.
 
-- primary-frequency drift;
-- primary-frequency jumps;
-- primary phase jumps;
-- primary amplitude change.
+## 3. Interactive controls
 
-The single new phenomenon is:
+Use `ipywidgets`. All sliders must use `continuous_update=False`.
 
-> **A second frequency appears temporarily, coexists with the primary frequency, and then disappears.**
+| Control | Initial value | Bounds | Step |
+|---|---:|---:|---:|
+| Primary amplitude `A1` | `1.0` | `0.0` to `2.0` | `0.1` |
+| Primary normalized frequency `f1` | `0.01` | `0.005` to `0.05` cycles/sample | `0.001` |
+| Secondary amplitude `A2` | `0.8` | `0.0` to `2.0` | `0.1` |
+| Secondary normalized frequency `f2` | `0.03` | `0.005` to `0.05` cycles/sample | `0.001` |
+| Secondary interval `[n_start, n_end)` | `[3000, 7000]` | `0` to `N` samples | `100` |
+| Noise amplitude | `0.3` | `0.0` to `1.5` | `0.05` |
+| Minimum visible CWT frequency | `0.0025` | `0.0025` to current maximum minus one step | `0.0005` |
+| Maximum visible CWT frequency | `0.1` | current minimum plus one step to `0.1` | `0.0005` |
 
-### 4. Interactive controls
+Use one interval range slider for `n_start` and `n_end`. Enforce
+`0 <= n_start < n_end <= N`; if the two interval handles meet, move an
+endpoint by one interval step so the interval remains nonempty.
 
-Use `ipywidgets`.
+Allow `f2` to equal `f1`. The user must be able to set `A2 = 0` for the
+single-frequency reference case, choose clearly distinct or nearby
+frequencies, and investigate equal frequencies.
 
-Provide controls for:
+Also provide two initially unchecked checkboxes:
 
-- Primary amplitude `A1`
-- Primary frequency `f1`
-- Secondary amplitude `A2`
-- Secondary frequency `f2`
-- Secondary start position `n_start`
-- Secondary end position `n_end`
-- Noise amplitude
+* **Overlay clean signal S[n]**: show or hide the clean combined signal on
+  the signal plot.
+* **Show true frequencies**: show or hide the ground-truth frequency lines
+  on the CWT plot.
 
-Require:
+Present the controls in this order: `A1`, `f1`, `A2`, `f2`, the interval,
+noise amplitude, minimum visible CWT frequency, maximum visible CWT
+frequency, then the two checkboxes side by side.
 
-0≤nstart<nend≤N0 \le n_{\text{start}} < n_{\text{end}} \le N0≤nstart​<nend​≤N
-Choose sensible defaults so the secondary component occupies a substantial but clearly bounded portion of the 10,000-sample record.
+Use the widget descriptions `Primary A1`, `Primary f1`, `Second A2`,
+`Second f2`, `Second n`, `Noise amp`, `CWT Freq.min`, and `CWT Freq.max`
+for the corresponding controls.
 
-Avoid unnecessary continuous CWT recalculation while sliders are being dragged.
+Changes to `A1`, `f1`, `A2`, `f2`, the interval, or noise amplitude must
+regenerate the signal and recalculate the CWT of `X[n]`. The visible-
+frequency sliders, clean-signal checkbox, and true-frequency checkbox are
+visualization-only controls and must not recalculate the CWT.
 
-### 5. Useful control experiments
+The visible-frequency sliders control only the displayed CWT y-range. Keep
+the minimum strictly below the maximum by at least one step, updating their
+bounds as either value changes.
 
-Make the following cases easy to investigate.
+## 4. CWT
 
-#### No secondary component
+Use PyWavelets CWT with fixed wavelet `cmor1.5-1.0`. Do not expose wavelet
+selection, comparison, or tuning.
 
-Set:
+Calculate 192 logarithmically spaced rows from `0.0025` to `0.1`
+cycles/sample using corresponding PyWavelets scales. Convert scales to
+physical normalized frequency for display. Use sampling period `1.0` and
+the FFT method.
 
-Plain Text
+Transform the measured signal `X[n]` over all 10,000 samples regardless of
+the visible sample or frequency ranges. Changing the visible frequency
+range, zooming, panning, or changing either checkbox must not recalculate
+the CWT.
+
+## 5. Visualization and fixed presentation
+
+Use interactive Matplotlib support (`%matplotlib widget`) so users can zoom
+and pan in the VS Code notebook. Display two vertically aligned plots with
+a shared sample-index axis and constrained layout.
 
-A2 = 0
+* Use fixed `figsize=(8, 4)`.
+* Place the Matplotlib toolbar on the right side of the figure without
+  obscuring plot content or axis labels.
+* Use `viridis` for the CWT heatmap.
+* Keep figure size, toolbar position, and colormap fixed; they are not user
+  controls.
+* Initially display samples `0` through `10000`.
+
+### Top plot: measured signal
+
+* Plot `X[n]` in `tab:blue` with line width `1.0`; label the vertical axis
+  `X[n]`.
+* Keep the vertical limits at `-5.0` to `5.0`.
+* Include the selected `A1`, `f1`, `A2`, `f2`, interval, and noise
+  amplitude in the measured-signal title.
+* Format the interval portion of the title as
+  `2nd in [{n_start},{n_end})`, with no spaces around the comma.
+* Show the legend in the upper-right and a grid with alpha `0.25`.
+* Mark `n_start` and `n_end` with gray dotted vertical lines, line width
+  `1.0`, and alpha `0.7`.
+* When **Overlay clean signal S[n]** is enabled, show `S[n]` in
+  `tab:orange`, line width `1.2`, and alpha `0.8`. Keep it hidden by
+  default; the measured signal remains visible.
 
-This must reproduce the ordinary single-frequency reference case.
+### Bottom plot: CWT magnitude
 
-#### Distinct frequencies
-
-Set `f2` clearly different from `f1`.
-
-#### Nearby frequencies
-
-Allow `f2` to approach `f1`.
-
-This should let the learner experimentally investigate how easily two nearby oscillatory components can be distinguished.
-
-#### Equal frequencies
-
-Allow:
-
-Plain Text
-
-f2 = f1
-
-Do not explain beforehand what this should look like.
-
-Let the original signal and CWT reveal what happens when the temporary component no longer represents a distinct frequency.
-
-### 6. CWT
-
-Keep the CWT configuration consistent with Notebooks 01–05.
-
-Continue using the fixed wavelet:
-
-Python
-
-cmor1.5-1.0
-
-Do not introduce wavelet selection, comparison, or tuning.
-
-Display normalized frequency rather than raw wavelet scale.
-
-### 7. Visualization
-
-Continue using two vertically aligned plots.
-
-#### Top: measured signal X[n]X[n]X[n]
-
-- horizontal axis: sample index `n`
-- vertical axis: signal amplitude
-- retain the optional clean-signal comparison used in previous notebooks, if applicable;
-- mark `n_start` and `n_end` with subtle vertical lines.
-
-The measured combined signal remains the primary displayed waveform.
-
-#### Bottom: CWT scalogram
-
-- horizontal axis: sample index `n`
-- vertical axis: normalized frequency
-- color: magnitude of CWT coefficients
-- use corresponding subtle markers at `n_start` and `n_end`.
-
-Keep both plots horizontally aligned.
-
-Retain interactive Matplotlib zoom and pan.
-
-### 8. Optional ground-truth overlay
-
-Provide a control:
-
-**Show true frequencies**
-
-Default: **off**
-
-When enabled, overlay ground truth on the CWT:
-
-- `f1` across the entire record;
-- `f2` only from `n_start` through `n_end`.
-
-These lines represent the frequencies deliberately used to construct the synthetic signal.
-
-They are **not frequencies estimated from the CWT**.
-
-Keep the overlay visually simple so that it does not obscure the CWT itself.
-
-### 9. Educational experiment
-
-Encourage investigation approximately in this order:
-
-1. Set `A2 = 0`.
-2. Observe the single-frequency reference.
-3. Introduce a clearly different `f2`.
-4. Observe the original waveform first.
-5. Observe the CWT without ground-truth overlays.
-6. Identify whether the beginning and end of the second component can be recognized.
-7. Turn on **Show true frequencies** and compare.
-8. Change `n_start` and `n_end`.
-9. Change `A2`.
-10. Move `f2` progressively closer to `f1`.
-11. Try `f2 = f1`.
-12. Add moderate noise.
-13. Zoom into the start and end of the temporary component.
-
-### 10. Primary observational questions
-
-Center the notebook around:
-
-> **Can the CWT show that two oscillatory frequencies coexist only during part of the measurement?**
-
-Then investigate:
-
-> **Can we see when the second component begins and when it disappears?**
-
-and:
-
-> **What happens as the two frequencies become closer together?**
-
-Finally:
-
-> **How obvious is this information in the original 10,000-sample waveform compared with the CWT?**
-
-Do not answer these questions in advance.
-
-### 11. Important interpretation discipline
-
-Do not automatically label every visible CWT feature as a separate physical frequency.
-
-The synthetic data provide known ground truth, and the purpose of this notebook is to develop visual intuition by comparing the CWT against that truth.
-
-Keep observations separate from assumptions.
-
-### 12. Explicit non-goals
-
-Do not:
-
-- introduce frequency drift;
-- introduce frequency jumps;
-- introduce phase jumps;
-- introduce spikes;
-- introduce more than two physical oscillatory components;
-- compare wavelets;
-- tune the wavelet;
-- introduce DWT;
-- extract CWT ridges;
-- estimate frequencies algorithmically;
-- automatically detect `n_start` or `n_end`;
-- perform denoising;
-- reconstruct individual frequency components.
-
-### 13. Validation
+* Show the magnitude of the CWT coefficients of `X[n]` as a rasterized
+  heatmap with nearest-neighbor shading.
+* Use the same sample-index axis as the signal plot.
+* Label the vertical axis `CWT Freq` and horizontal axis `Sample index n`.
+* Title the plot `CWT magnitude of X[n]` and label the colorbar
+  `|CWT coefficients|`.
+* Initially show the complete CWT frequency range, `0.0025` to `0.1`
+  cycles/sample, using the visible-frequency slider values.
+* Include horizontal frequency grid lines with alpha `0.25`.
+* Mark `n_start` and `n_end` with white dotted vertical lines, line width
+  `1.0`, and alpha `0.6`.
+
+Users must be able to zoom and pan to inspect the full record and compare
+the waveform and CWT around the interval boundaries. The toolbar's Home
+control restores the initial view.
+
+## 6. Ground-truth frequency overlay
+
+When **Show true frequencies** is enabled, overlay:
+
+* `f1` across the complete record as a red dashed line with line width
+  `1.0`;
+* `f2` only over the secondary-component interval as an orange dashed line
+  with line width `1.0`.
+
+Keep both lines hidden by default. These lines show frequencies used to
+construct the synthetic signal; they are not estimates from the CWT. The
+overlay must not affect the heatmap color normalization or trigger a CWT
+recalculation.
+
+## 7. Visible-area color normalization
+
+The heatmap color normalization and colorbar must describe CWT coefficient
+magnitudes in the currently visible two-dimensional region, not over the
+complete CWT array.
+
+Determine the visible coefficients using both:
+
+* sample indices within the current horizontal axis limits; and
+* normalized frequencies within the current vertical axis limits.
+
+Ignore non-finite magnitudes. When the visible region has finite values with
+distinct minimum and maximum, use those as the color limits and update the
+colorbar to represent them.
+
+Handle an empty visible region, a region containing no finite values, and
+non-distinct limits without errors or invalid normalization. Use a safe
+range of `0` to `1` for an empty or all-zero region. For a positive
+constant region, use a distinct safe range from `0` to its positive value.
+Interval markers and overlays must not affect normalization.
+
+## 8. Interaction behavior
+
+### Zoom and pan
+
+When zooming or panning changes the visible sample range, frequency range,
+or both, recompute only the visible-area color limits and update the
+colorbar. Do not recalculate the CWT.
+
+### Visible CWT frequency sliders
+
+When either visible-frequency slider changes:
+
+* update the heatmap's vertical limits;
+* maintain a valid ordered range separated by at least one step;
+* update the color normalization and colorbar for the newly visible
+  sample-frequency intersection; and
+* leave the signal, CWT coefficients, and horizontal view unchanged.
+
+Changing these sliders must not recalculate the CWT.
+
+### Signal controls
+
+When `A1`, `f1`, `A2`, `f2`, the interval, or noise amplitude changes:
+
+* regenerate `S1[n]`, `S2[n]`, `S[n]`, and `X[n]` using the fixed noise
+  pattern;
+* preserve the unchanged primary oscillation and the half-open secondary
+  interval;
+* recalculate and display the CWT of `X[n]`;
+* update both interval markers, the measured-signal title, and ground-truth
+  frequency data; and
+* normalize colors for the currently visible CWT region.
+
+Preserve the current plot limits when signal controls change.
+
+### Checkboxes
+
+Changing **Overlay clean signal S[n]** only changes the clean trace's
+visibility and redraws the figure. Changing **Show true frequencies** only
+changes the two ground-truth lines' visibility and redraws the figure.
+Neither checkbox may alter signal data, CWT coefficients, or color
+normalization, or recalculate the CWT.
+
+## 9. Educational purpose and non-goals
+
+Keep explanatory text short. Encourage users to:
+
+1. set `A2 = 0` and observe the single-frequency reference;
+2. choose a clearly distinct `f2` and inspect the waveform before the CWT;
+3. compare the CWT with and without **Show true frequencies**;
+4. move and resize the secondary interval;
+5. change `A2`;
+6. move `f2` progressively closer to `f1`, then try `f2 = f1`;
+7. add moderate noise; and
+8. zoom into the beginning and end of the temporary component.
+
+Center the exploration on whether the CWT shows two frequencies coexisting
+only during part of the record, whether the interval boundaries are
+recognizable, and how the observation compares with the original waveform.
+Do not answer these questions in advance. Keep observations separate from
+assumptions; not every visible CWT feature is a separate physical frequency.
+
+Do not introduce primary-frequency drift or jumps, primary phase or
+amplitude changes, phase jumps, spikes, more than two physical
+oscillations, DWT, wavelet comparison or tuning, CWT ridge extraction,
+algorithmic frequency estimation, automatic interval detection, denoising,
+signal reconstruction, selectable colormaps, logarithmic color scaling,
+percentile clipping, per-frequency normalization, user controls for color
+normalization, or unrelated features.
+
+## 10. Validation
 
 Run the notebook from beginning to end and verify:
 
-- all cells execute without error;
-- the primary oscillation exists throughout the complete record;
-- the secondary oscillation exists only between `n_start` and `n_end`;
-- `A2 = 0` gives the single-frequency reference case;
-- `f1` and `f2` are independently adjustable;
-- `f2 = f1` is permitted;
-- changing `n_start` and `n_end` correctly changes the secondary interval;
-- noise is reproducible;
-- CWT updates correctly;
-- optional ground-truth overlays match the signals actually generated;
-- all interactive controls work;
-- zoom and pan work;
-- original waveform and CWT remain horizontally aligned.
+* all cells execute without error and both plots and the colorbar appear;
+* the primary oscillation exists throughout the complete record and does
+  not change when the secondary controls change;
+* the secondary oscillation exists only for `n_start <= n < n_end`, and
+  the interval control never permits an empty interval;
+* `A2 = 0` gives the single-frequency reference;
+* `f1` and `f2` are independently adjustable and `f2 = f1` is permitted;
+* the fixed seed reproduces the same noise pattern after control changes;
+* all six signal controls recalculate the CWT and update the plots and
+  interval markers;
+* both visible-frequency sliders update the y-range and visible-area
+  colorbar without recalculating the CWT and maintain a valid range;
+* the clean-signal and true-frequency checkboxes change visibility only;
+* the true-frequency overlay matches the frequencies and interval used to
+  generate the signal;
+* the color limits use the visible sample-frequency intersection, including
+  after x- or y-range changes and signal-control recalculations;
+* zooming and panning update color normalization without recalculating the
+  CWT;
+* empty, all-zero, constant, or non-finite visible regions do not produce
+  errors or invalid color limits;
+* the plots remain horizontally aligned and preserve the current view when
+  signal controls change; and
+* the figure uses `figsize=(8, 4)`, initially displays samples `0` through
+  `10000`, labels the CWT axis `CWT Freq`, uses `viridis`, and places the
+  toolbar on the right without obscuring plot content.
 
-Do not proceed to the spike experiment after completing this notebook.
+Manual verification in the VS Code notebook is recommended for toolbar
+placement and interactive zoom/pan behavior.

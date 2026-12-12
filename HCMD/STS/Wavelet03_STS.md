@@ -1,173 +1,266 @@
-## STS: Wavelet Notebook 03, Slowly Changing Frequency
+# STS: Wavelet Notebook 03, Slowly Changing Frequency
 
-**Goal**
+## Goal
 
-Create a third Jupyter Python notebook extending the educational sequence established by `Wavelet01_SimpleOscillation.ipynb` and `Wavelet02_Noise.ipynb`.
+Specify the accepted slowly-changing-frequency notebook. It demonstrates how
+the CWT represents a sinusoidal oscillation whose normalized frequency
+changes smoothly across the record. It also lets users compare the measured
+signal with the known clean signal and, optionally, the true frequency
+trajectory.
 
-The purpose is to observe how the CWT represents an oscillation whose frequency **changes smoothly over time**.
+The notebook is `Physics/Wavelet03_FrequencyDrift.ipynb`. Preserve the prior
+specification as `Wavelet03_STS_original.md`; this document is the canonical
+specification for the accepted implementation.
 
-This notebook is about visual interpretation, not wavelet theory.
+## 1. Signal model
 
-### 1. Notebook
+Use `N = 10000` samples with indices `n = 0 ... N-1`. Define the instantaneous
+normalized frequency as a linear trajectory from the selected start frequency
+to the selected end frequency:
 
-Create:
+`f_inst[n] = f_start + (f_end - f_start) * n / (N - 1)`
 
-`Wavelet03_FrequencyDrift.ipynb`
+Construct phase by accumulating the instantaneous frequency, including the
+frequency at the current sample:
 
-Do not modify the previous notebooks.
+`phi[n] = phi0 + 2 pi * sum(f_inst[k] for k = 0 ... n)`
 
-Preserve their overall design and interaction style.
+Generate the clean signal and measured signal:
 
-### 2. Signal model
+`S[n] = A sin(phi[n])`
 
-Use:
+`X[n] = S[n] + noise_amp * noise_pattern[n]`
 
-* `N = 10000`
-* sample index `n = 0 ... N-1`
-* adjustable amplitude
-* adjustable starting frequency
-* adjustable ending frequency
-* adjustable initial phase
-* adjustable noise amplitude
-* fixed random seed
+This phase construction must remain continuous for increasing, decreasing,
+and constant-frequency settings. Do not insert frequency or phase
+discontinuities.
 
-The instantaneous normalized frequency should change **linearly and continuously** from the starting frequency to the ending frequency over the complete data record.
+Generate the unit-variance standard-normal pattern once per notebook
+execution using:
+
+`np.random.default_rng(12345).standard_normal(N)`
+
+Reuse that same pattern after every control change. The noise-amplitude
+control scales it; changing signal parameters must not produce an unrelated
+random-noise realization.
+
+## 2. Interactive controls
 
-Generate the signal by constructing its phase from the instantaneous frequency so that phase remains continuous:
+Use `ipywidgets`. All sliders update on release
+(`continuous_update=False`).
 
-and
+| Control | Initial value | Bounds | Step |
+|---|---:|---:|---:|
+| Amplitude `A` | `1.0` | `0.0` to `2.0` | `0.1` |
+| Start frequency `f_start` | `0.01` | `0.005` to `0.05` cycles/sample | `0.001` |
+| End frequency `f_end` | `0.03` | `0.005` to `0.05` cycles/sample | `0.001` |
+| Initial phase `phi0` | `0.0` | `-pi` to `pi` radians | `pi/12` |
+| Noise amplitude | `0.3` | `0.0` to `1.5` | `0.05` |
+| Minimum visible CWT frequency (`CWT Freq.min`) | `0.0025` | `0.0025` to the current maximum minus one step | `0.0005` |
+| Maximum visible CWT frequency (`CWT Freq.max`) | `0.1` | the current minimum plus one step to `0.1` | `0.0005` |
 
-Then generate:
+The start and end frequencies have the same independent bounds; either may
+be greater than, equal to, or less than the other. The CWT visible-frequency
+sliders are separate visualization controls. Keep the minimum below the
+maximum by at least one step, adjusting their bounds as needed to prevent an
+invalid range.
 
-using the same type of deterministic Gaussian noise used in Notebook 02.
+Also provide two initially unchecked checkboxes:
 
-### 3. Interactive controls
+* **Overlay clean signal S[n]**: show or hide `S[n]` on the time-domain plot.
+* **Show true frequency**: show or hide `f_inst[n]` on the CWT heatmap as
+  ground truth, not as an estimate from the CWT.
 
-Use `ipywidgets`.
+Present the sliders in this order: amplitude, start frequency, end
+frequency, initial phase, noise amplitude, minimum visible CWT frequency,
+maximum visible CWT frequency. Place the two overlay checkboxes together
+after the sliders.
 
-Provide controls for:
+Amplitude, start frequency, end frequency, initial phase, and noise
+amplitude affect `X[n]` and must regenerate the signal and recalculate its
+CWT. The visible-frequency sliders and both checkboxes are visualization-only
+and must not recalculate the CWT.
 
-* Amplitude
-* Starting frequency
-* Ending frequency
-* Initial phase
-* Noise amplitude
+## 3. CWT
 
-The controls should allow these especially useful experiments:
+Use PyWavelets CWT with the fixed wavelet `cmor1.5-1.0`. Do not expose
+wavelet selection, compare wavelets, or tune the wavelet for the changing
+frequency.
 
-* starting frequency = ending frequency
-* slowly increasing frequency
-* slowly decreasing frequency
-* increasing noise while keeping the frequency evolution unchanged
+Calculate 192 logarithmically spaced rows between `0.0025` and `0.1`
+cycles/sample using corresponding PyWavelets scales. Use a sampling period
+of `1.0` and the FFT CWT method. Transform the measured signal `X[n]`, not
+the clean signal, over all 10,000 samples regardless of the visible plot
+limits or frequency range.
 
-Avoid unnecessary continuous CWT recalculation while sliders are being dragged.
+Display physical normalized frequency on the vertical axis, not raw
+wavelet scale.
 
-### 4. CWT
+## 4. Visualization and fixed presentation
 
-Keep the wavelet and basic CWT configuration consistent with the previous notebooks:
+Use interactive Matplotlib support (`%matplotlib widget`) for zooming and
+panning in VS Code. Display two vertically aligned plots with a shared
+sample-index axis and constrained layout.
+
+* Use the fixed figure size `figsize=(8, 4)`.
+* Place the Matplotlib toolbar on the **right side** without covering plot
+  content or axis labels.
+* Keep figure size and toolbar placement fixed; they are not user controls.
+* Use `viridis` for the CWT heatmap.
+
+### Top plot: Measured signal
 
-cmor1.5-1.0
-
-Do not introduce wavelet selection or comparison.
-
-Display normalized frequency rather than raw wavelet scale.
-
-### 5. Visualization
-
-Keep the two vertically aligned plots.
-
-**Top: Original measured signal (X[n])**
-
-* horizontal axis: sample index `n`
-* vertical axis: signal amplitude
-* provide the same optional clean-signal comparison used in Notebook 02
-
-**Bottom: CWT scalogram**
-
-* horizontal axis: sample index `n`
-* vertical axis: normalized frequency
-* color: magnitude of CWT coefficients
-
-The horizontal axes should be aligned so that features can be compared directly.
-
-Retain Matplotlib zoom and pan interaction.
-
-### 6. Add the known frequency trajectory
-
-Because this is synthetic educational data, the true instantaneous frequency is known exactly.
-
-Provide an optional control:
-
-**Show true frequency**
-
-When enabled, overlay the known (f[n]) trajectory on the CWT scalogram as a thin, clearly visible line.
-
-This line is **ground truth**, not a frequency estimated from the CWT.
-
-The purpose is to let the learner compare:
-
-> What we deliberately put into the signal
-
-with
-
-> What appears in the CWT.
-
-Default this overlay to **off**, so the learner can first examine the CWT without being given the answer.
-
-### 7. Educational experiment
-
-Encourage the learner to perform these observations:
-
-1. Set starting frequency equal to ending frequency and confirm correspondence with the previous notebooks.
-2. Increase the ending frequency.
-3. Observe the time-domain waveform.
-4. Observe how the CWT structure changes across the record.
-5. Turn on **Show true frequency** and compare the known trajectory with the CWT.
-6. Reverse the experiment so frequency decreases.
-7. Add moderate noise and determine whether the changing-frequency structure remains recognizable.
-
-Do not state beforehand exactly what shape the CWT must produce.
-
-Let the learner observe it.
-
-### 8. Important constraint
-
-The frequency change in this notebook must be **smooth and continuous**.
-
-Do not introduce:
-
-* frequency jumps;
-* phase jumps;
-* secondary frequencies;
-* spikes.
-
-Those are separate experiments.
-
-### 9. Explicit non-goals
-
-Do not:
-
-* introduce DWT;
-* compare wavelets;
-* tune the wavelet;
-* estimate instantaneous frequency from CWT;
-* perform ridge extraction;
-* perform denoising;
-* reconstruct the signal;
-* introduce discontinuities or transient events.
-
-### 10. Validation
-
-Run the notebook from beginning to end and verify:
-
-* all cells execute without error;
-* equal start/end frequencies reproduce a constant-frequency signal;
-* increasing and decreasing frequency cases work;
-* phase remains continuous throughout the record;
-* noise remains reproducible;
-* all interactive controls work;
-* the CWT responds visibly to the changing frequency;
-* the optional true-frequency overlay accurately represents the frequency used to generate the signal;
-* zoom and pan work.
+* Show measured signal `X[n]` as the primary trace, in `tab:blue` with line
+  width `1.0`.
+* Use sample index `n` horizontally and label the vertical axis `X[n]`.
+* Keep vertical limits fixed at `-4.0` to `4.0`.
+* Initially display samples `0` through `5000`.
+* On initialization and after signal-control changes, identify the selected
+  amplitude, start and end frequencies, initial phase, and noise amplitude
+  in the measured-signal title.
+* Provide a legend in the upper-right and a grid with alpha `0.25`.
+* When the clean-signal checkbox is checked, overlay `S[n]` in `tab:orange`
+  with line width `1.2` and alpha `0.8`; otherwise keep the clean trace
+  hidden. Keep the measured trace visible.
+
+### Bottom plot: CWT magnitude of the measured signal
+
+* Display CWT coefficient magnitude for `X[n]` as a heatmap with
+  nearest-neighbor shading.
+* Use the same sample-index axis as the top plot.
+* Label the vertical axis `CWT Freq`.
+* Initially display the complete CWT frequency range, `0.0025` through
+  `0.1` cycles/sample.
+* Label the plot `CWT magnitude of X[n]` and the colorbar
+  `|CWT coefficients|`.
+* Include horizontal frequency grid lines with alpha `0.25`.
+* When **Show true frequency** is enabled, overlay the exact `f_inst[n]`
+  trajectory as a red dashed line of width `1.0`. This is the known
+  generating trajectory, not a CWT estimate.
+
+The initial horizontal display range for both plots is `0` through `5000`.
+The toolbar's Home control restores the initial view. Users can zoom or pan
+to inspect the full 10,000-sample record.
+
+## 5. Visible-area color normalization
+
+The heatmap normalization and colorbar must describe the CWT magnitudes in
+the currently visible two-dimensional region, not over the full coefficient
+array.
+
+Determine the visible coefficients using both:
+
+* sample indices within the current horizontal axis limits; and
+* normalized frequencies within the current vertical axis limits.
+
+Use the minimum and maximum finite magnitudes in this intersection as the
+color limits when they are distinct. Update the colorbar to represent those
+limits.
+
+Handle empty or degenerate visible regions safely. Ignore non-finite
+magnitudes. If all visible values are equal, avoid equal color limits by
+using a safe range, such as `0` to the positive constant or `0` to `1` when
+the visible values are zero.
+
+The true-frequency overlay must not affect CWT coefficient normalization.
+
+## 6. Interaction behavior
+
+### Zoom and pan
+
+When zooming or panning changes the visible sample range, frequency range,
+or both, update the visible-area color normalization and colorbar. Do not
+recalculate the CWT.
+
+### Visible CWT frequency sliders
+
+When either visible-frequency slider changes:
+
+* update the CWT heatmap's vertical limits;
+* preserve a valid minimum-less-than-maximum range;
+* update color normalization and the colorbar for the newly visible
+  two-dimensional region; and
+* do not change signal data, CWT coefficients, or the sample-index view.
+
+### Signal controls
+
+When amplitude, start frequency, end frequency, initial phase, or noise
+amplitude changes:
+
+* regenerate `f_inst[n]`, `phi[n]`, `S[n]`, and `X[n]` using the fixed noise
+  pattern;
+* recalculate and display the CWT of `X[n]`;
+* update measured and clean signal data and the true-frequency trajectory;
+* update the measured-signal title; and
+* normalize colors using the currently visible CWT area.
+
+Preserve current plot limits when signal controls change. Do not force the
+vertical axis to follow either endpoint frequency; the visible-frequency
+sliders control the CWT y-range.
+
+### Overlay controls
+
+Changing either checkbox only changes the visibility of its corresponding
+overlay and redraws the figure. It must not change the signal, the frequency
+trajectory, or the CWT coefficients, and must not recalculate the CWT.
+
+## 7. Educational purpose and non-goals
+
+Keep explanatory text short and encourage users to:
+
+1. set start frequency equal to end frequency and compare with a
+   constant-frequency oscillation;
+2. increase and then decrease the end frequency;
+3. observe the measured waveform and CWT across the record;
+4. reveal the true-frequency overlay to compare ground truth with the CWT;
+5. increase noise while keeping the frequency evolution unchanged; and
+6. adjust the visible frequency range and zoom or pan to inspect regions.
+
+Do not state in advance exactly what shape the CWT must produce.
+
+Do not introduce frequency jumps, phase jumps, secondary frequencies,
+spikes, DWT, alternative or selectable wavelets, wavelet comparisons,
+instantaneous-frequency estimation, ridge extraction, denoising,
+reconstruction, discontinuities, transient events, selectable colormaps,
+logarithmic color scaling, percentile clipping, per-frequency normalization,
+color-normalization controls, or unrelated features.
+
+## 8. Validation
+
+Run the notebook from beginning to end and report exactly what was tested,
+the results, and anything that still needs manual verification.
+
+Verify:
+
+* all cells execute without error, and both plots and the colorbar appear;
+* the clean signal, measured signal, and linear instantaneous-frequency
+  trajectory match their definitions;
+* equal start and end frequencies produce constant instantaneous frequency;
+* increasing and decreasing frequency settings work, and phase remains
+  continuous across the record;
+* the fixed seed reproduces the same noise pattern and parameter changes
+  reuse it;
+* each of the five signal controls recalculates the CWT of the measured
+  signal;
+* each visible-frequency slider updates the CWT y-limits and colorbar
+  normalization without recalculating the CWT, while preserving a valid
+  ordered range;
+* toggling either overlay changes visibility only and does not recalculate
+  the CWT;
+* the true-frequency line matches the generating frequency trajectory;
+* visible-area color limits use the intersection of the visible sample and
+  frequency ranges;
+* zooming and panning update color normalization and the colorbar without
+  recalculating the CWT;
+* signal-control changes preserve the current plot limits and normalize the
+  regenerated CWT for the visible region;
+* empty, all-zero, constant, or non-finite visible regions do not produce
+  errors or invalid color limits; and
+* the figure uses `figsize=(8, 4)`, begins with samples `0` through `5000`,
+  labels the CWT axis `CWT Freq`, uses `viridis`, and positions the toolbar
+  on the right without obscuring plot content.
+
+Manual verification in the VS Code notebook is recommended for toolbar
+placement and interactive zoom/pan behavior.
 
 Do not proceed to frequency jumps after completing this notebook.

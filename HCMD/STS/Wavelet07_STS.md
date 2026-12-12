@@ -1,267 +1,323 @@
-## STS: Wavelet Notebook 07, Spikes
+# STS: Wavelet Notebook 07, Spikes
 
-**Goal**
+## Goal
 
-Create a seventh Jupyter Python notebook extending the educational sequence established by Notebooks 01–06.
+Specify an interactive notebook for observing how the established
+Continuous Wavelet Transform (CWT) represents a single, short-duration
+amplitude disturbance added to a simple oscillatory signal.
 
-The purpose is to observe how the CWT represents an otherwise simple oscillatory signal containing a **single, short-duration amplitude spike**.
+The experiment is observational. Do not assume that the CWT will provide a
+particularly useful representation of the spike or tune the analysis to make
+the spike appear more prominent. The central question is:
 
-This is an exploratory experiment.
+> What does the existing CWT representation show when a short amplitude
+> disturbance occurs?
 
-Do **not** assume that the CWT will provide a particularly useful representation of the spike. Do not design or tune the analysis to force an impressive result.
+An honest observation that the original waveform is clearer than the CWT is
+valid.
 
-The question is simply:
-
-> **What does our existing CWT representation show when a short amplitude-domain disturbance occurs?**
-
-### 1. Notebook
+## 1. Notebook
 
 Create:
 
-`Wavelet07_Spike.ipynb`
+`Physics/Wavelet07_Spike.ipynb`
 
-Do not modify Notebooks 01–06.
+The notebook must run in VS Code with a Python Jupyter kernel. Use
+`ipywidgets` for the interactive controls and interactive Matplotlib support
+for plot zooming and panning.
 
-Preserve the general design, plotting conventions, interaction style, and CWT configuration used in the previous notebooks.
+Keep explanatory text short. Preserve the scientific purpose and sequence of
+the prior notebooks without adding unrelated features.
 
-### 2. Background signal
+## 2. Signal model
 
-Use the familiar constant-frequency reference signal:
+Use `N = 10000` samples and sample indices `n = 0 ... N-1`.
 
-S0[n]=Asin⁡(2πfn+ϕ)S_0[n] = A\sin(2\pi f n+\phi)S0​[n]=Asin(2πfn+ϕ)
-with:
+The clean background is a single constant-amplitude, constant-frequency,
+constant-phase sinusoid:
 
-- `N = 10000`
-- adjustable amplitude `A`
-- adjustable normalized frequency `f`
-- adjustable initial phase `phi`
-- adjustable noise amplitude
-- fixed random seed
+`S0[n] = A * sin(2*pi*f*n + phi)`
 
-Do not introduce frequency drift, frequency jumps, phase jumps, or secondary frequencies.
+Add exactly one Gaussian-shaped amplitude pulse:
 
-### 3. Add one spike
+`P[n] = spike_amp * exp(-0.5 * ((n - n_spike) / spike_width)**2)`
 
-Add a single localized disturbance centered at an adjustable sample:
+The clean signal and measured signal are:
 
-nspiken_{\text{spike}}nspike​
-Create:
+`S[n] = S0[n] + P[n]`
 
-S[n]=S0[n]+P[n]S[n] = S_0[n] + P[n]S[n]=S0​[n]+P[n]
-where P[n]P[n]P[n] is the spike.
+`X[n] = S[n] + noise_amp * noise_pattern[n]`
 
-Then:
+The Gaussian pulse is a convenient controlled disturbance, not a physically
+special signal or a wavelet-theory feature. Its peak is centered at
+`n_spike`; its amplitude and width are independently adjustable. Do not
+interpret the pulse itself as a particular frequency.
 
-X[n]=S[n]+ϵ[n].X[n]=S[n]+\epsilon[n].X[n]=S[n]+ϵ[n].
+Create one reproducible unit-variance noise realization per notebook
+execution:
 
-### 4. Spike model
+`noise_pattern = np.random.default_rng(12345).standard_normal(N)`
 
-The spike must have two independently adjustable properties:
+Reuse that same pattern after every control change. The noise-amplitude
+control scales the pattern; it must not generate a new realization.
 
-- **Spike amplitude**
-- **Spike width**
+Setting `spike_amp` to zero removes the pulse and gives the ordinary
+single-sinusoid reference with the selected noise level. No other signal
+component may be introduced.
 
-The width is important because this experiment should allow us to explore the transition from:
+## 3. Interactive controls
 
-> almost instantaneous disturbance
+All sliders must use `continuous_update=False`.
 
-to
+| Control                       | Initial value | Bounds                                            | Step                       | Description    |
+| ----------------------------- | -------------:| -------------------------------------------------:| --------------------------:| -------------- |
+| Background amplitude `A`      | `1.0`         | `0.0` to `2.0`                                    | `0.1`                      | `Amplitude A`  |
+| Normalized frequency `f`      | `0.01`        | `0.005` to `0.05` cycles/sample                   | `0.001`                    | `Frequency f`  |
+| Initial phase `phi`           | `0.0`         | `-pi` to `pi`                                     | `pi/12`                    | `Phase phi`    |
+| Noise amplitude               | `0.3`         | `0.0` to `1.5`                                    | `0.05`                     | `Noise amp`    |
+| Spike position `n_spike`      | `5000`        | `500` to `9500` samples                           | `100`                      | `Spike n`      |
+| Spike amplitude               | `2.0`         | `0.0` to `4.0`                                    | `0.1`                      | `Spike amp`    |
+| Spike width                   | `5.0`         | logarithmic, approximately `1` to `316.2` samples | `0.05` in base-10 exponent | `Spike width`  |
+| Minimum visible CWT frequency | `0.0025`      | `0.0025` to current maximum minus one step        | `0.0005`                   | `CWT Freq.min` |
+| Maximum visible CWT frequency | `0.1`         | current minimum plus one step to `0.1`            | `0.0005`                   | `CWT Freq.max` |
 
-> short but finite-duration disturbance.
+Implement spike width as a base-10 logarithmic slider with exponent range
+`0.0` to `2.5` and initial width `5.0`. This permits a very narrow pulse
+approaching one sample in width.
 
-Use a simple, clearly defined spike shape.
+Provide two initially unchecked checkboxes:
 
-Prefer a **Gaussian-shaped pulse** centered at `n_spike`, because its amplitude and width can be varied smoothly and independently.
+* **Clean signal**: show or hide `S[n]` on the signal plot.
+* **CWT spike marker**: show or hide the vertical `n_spike` marker on the
+  CWT heatmap.
 
-Do not present the Gaussian shape as physically special or as part of wavelet theory. It is only a convenient controlled synthetic disturbance.
+Keep the controls in a compact two-column grid with equal-width columns.
+Place the signal controls and frequency-range controls in row order as shown
+in the control table, with the two checkboxes side by side in the final grid
+cell. Use no vertical grid gap, an `8px` horizontal gap, and `28px` height
+with zero margin for the controls. The control pane layout and sizing are
+fixed presentation choices, not user controls.
 
-Make the width control capable of producing a very narrow spike approaching only a few samples in extent.
+The minimum and maximum visible-frequency sliders control only the heatmap's
+displayed vertical range. Maintain a valid ordered range with at least one
+step between the values by adjusting the opposite slider's bound as needed.
+Their bounds must remain within the frequency range represented by the CWT.
 
-### 5. Interactive controls
+Changes to `A`, `f`, `phi`, noise amplitude, spike position, spike amplitude,
+or spike width must regenerate the signal and recalculate the CWT. Changes to
+either visible-frequency slider or either checkbox are visualization-only and
+must not recalculate the CWT.
 
-Use `ipywidgets`.
+## 4. CWT
 
-Provide controls for:
+Use PyWavelets CWT with the fixed wavelet:
 
-- Background amplitude
-- Background frequency
-- Initial phase
-- Noise amplitude
-- Spike position
-- Spike amplitude
-- Spike width
+`cmor1.5-1.0`
 
-Avoid unnecessary continuous CWT recalculation while sliders are being dragged.
+Do not expose wavelet selection, comparison, or tuning.
 
-### 6. Essential control experiment
+Calculate 192 logarithmically spaced frequency rows from `0.0025` to `0.1`
+cycles/sample using:
 
-Allow:
+* `frequency_grid = np.geomspace(0.0025, 0.1, 192)`
+* scales derived with `pywt.frequency2scale`
+* displayed physical frequencies derived with `pywt.scale2frequency`
+
+Transform the full measured signal `X[n]` using sampling period `1.0` and
+PyWavelets' FFT method. Display normalized frequency in cycles/sample, not
+raw wavelet scale.
+
+The CWT must cover all 10,000 samples regardless of the visible sample or
+frequency ranges. Zooming, panning, changing a visible-frequency slider, or
+toggling a checkbox must not recalculate it.
+
+## 5. Visualization and fixed presentation
+
+Use `%matplotlib widget` and display two vertically aligned plots with a
+shared sample-index axis and constrained layout.
 
-Plain Text
+* Use fixed `figsize=(8, 4)`.
+* Place the Matplotlib toolbar on the right side of the figure without
+  obscuring plot content or axis labels.
+* Use `viridis` for the CWT heatmap.
+* Initially display samples `0` through `10000`.
+* Keep figure size, toolbar position, colormap, and control-pane layout fixed;
+  they are not user controls.
 
-Spike amplitude = 0
-
-This must reproduce the ordinary constant-frequency reference case.
-
-The learner should be able to alternate easily between:
-
-**no spike**
-
-and
-
-**spike present**
-
-without changing any other property of the signal.
-
-### 7. CWT
-
-Keep the CWT configuration **unchanged** from the previous notebooks.
-
-Continue using:
-
-Python
-
-cmor1.5-1.0
-
-This is important.
-
-Do not select another wavelet because it might detect spikes better.
-
-Do not tune the wavelet or frequency range specifically to make the spike more visible.
-
-We are asking what our established CWT representation does with this new kind of event.
-
-### 8. Visualization
-
-Continue using the two vertically aligned plots.
-
-#### Top: measured signal X[n]X[n]X[n]
-
-- horizontal axis: sample index `n`
-- vertical axis: signal amplitude
-- retain the clean-signal comparison convention from previous notebooks if applicable
-- mark `n_spike` with a subtle vertical line
-
-The spike must be clearly visible when zooming into its neighborhood.
-
-#### Bottom: CWT scalogram
-
-- horizontal axis: sample index `n`
-- vertical axis: normalized frequency
-- color: magnitude of CWT coefficients
-- mark the same `n_spike` position with a subtle vertical line
-
-Keep both horizontal axes aligned.
-
-Retain interactive Matplotlib zoom and pan.
-
-### 9. Important zoom experiment
-
-The spike may occupy only a tiny fraction of the 10,000-sample record.
-
-Make it convenient to investigate the neighborhood of `n_spike`.
-
-The learner should compare:
-
-> **What happened in the original waveform?**
-
-directly against:
-
-> **What appeared at the same sample location in the CWT?**
-
-Do not automatically extract or classify CWT features.
-
-### 10. Educational experiment
-
-Encourage investigation approximately in this order:
-
-1. Set spike amplitude to zero.
-2. Observe the ordinary reference signal and CWT.
-3. Introduce a clearly visible spike.
-4. Observe the complete 10,000-sample waveform.
-5. Examine the CWT without making assumptions about what should appear.
-6. Zoom into `n_spike` in both plots.
-7. Increase and decrease spike amplitude.
-8. Make the spike progressively narrower.
-9. Make the spike somewhat wider.
-10. Move the spike to another position.
-11. Add moderate measurement noise.
-12. Determine which observations remain recognizable.
-
-### 11. Primary questions
-
-Center the notebook around:
-
-> **Does a short amplitude spike leave a recognizable signature in the CWT?**
-
-Then:
-
-> **If so, what does that signature look like?**
-
-And particularly:
-
-> **How does its appearance change as the spike becomes narrower or wider?**
-
-Finally:
-
-> **Does the CWT tell us anything useful beyond what is already obvious in the original waveform?**
-
-That last question is important.
-
-A scientifically honest outcome is allowed to be:
-
-> **No, for this phenomenon the ordinary waveform tells us more clearly.**
-
-Do not try to prevent that conclusion.
-
-### 12. Interpretation discipline
-
-Do not call the spike itself a particular frequency.
-
-Do not interpret CWT structure around the spike as a new sustained oscillation unless the synthetic data actually contain one.
-
-Remember that the underlying ground truth contains only:
-
-- one continuous sinusoidal background;
-- one localized amplitude disturbance;
-- optional random noise.
-
-Any other structure appearing in the CWT must be interpreted in that context.
-
-### 13. Explicit non-goals
+### Top plot: measured signal
+
+* Plot `X[n]` against sample index `n` in `tab:blue`, with line width `1.0`.
+* Label the vertical axis `X[n]`.
+* Use vertical limits `-5.0` to `7.0`.
+* Show a title containing the selected amplitude, frequency, phase, spike
+  amplitude, spike width, spike position, and noise amplitude.
+* Show the legend in the upper-right and a grid with alpha `0.25`.
+* Mark `n_spike` with a gray dotted vertical line, line width `1.0`, and
+  alpha `0.7`.
+* Plot the clean signal `S[n]` in `tab:orange`, with line width `1.2` and
+  alpha `0.8`. Keep it hidden by default. The **Clean signal** checkbox
+  changes only its visibility.
+
+### Bottom plot: CWT magnitude
+
+* Display the magnitude of the CWT coefficients of `X[n]` as a rasterized
+  heatmap with nearest-neighbor shading.
+* Use the same sample-index axis as the signal plot.
+* Label the axes `Sample index n` and `CWT Freq`.
+* Use the title `CWT magnitude of X[n]`.
+* Label the colorbar `|CWT coefficients|`.
+* Initially display the full calculated frequency range, `0.0025` to `0.1`
+  cycles/sample, according to the visible-frequency slider values.
+* Draw horizontal frequency grid lines with alpha `0.25`.
+* Mark `n_spike` with a white dotted vertical line, line width `1.0`, and
+  alpha `0.6`. Keep this marker hidden by default. The **CWT spike marker**
+  checkbox changes only its visibility; its position must still track
+  `n_spike` when the checkbox is enabled.
+
+The plots must remain horizontally aligned so the signal and CWT can be
+compared at the same sample location. Users must be able to zoom and pan to
+inspect the spike neighborhood.
+
+## 6. Visible-area color normalization
+
+The heatmap normalization and colorbar must describe coefficient magnitudes
+within the currently visible two-dimensional heatmap region, not the complete
+CWT array.
+
+Determine the visible region using both:
+
+* sample indices within the current horizontal axis limits; and
+* normalized frequencies within the current vertical axis limits.
+
+For the coefficient magnitudes in that intersection, ignore non-finite
+values. If finite values have distinct minimum and maximum, use those as the
+color limits and update the colorbar.
+
+Handle empty regions and degenerate data safely:
+
+* An empty visible sample-frequency intersection or no finite values uses
+  color limits `0` to `1`.
+* An all-zero region uses color limits `0` to `1`.
+* A positive constant region uses color limits `0` to its positive value.
+
+Markers, signal lines, and checkbox overlays must not affect normalization.
+
+## 7. Interaction behavior
+
+### Signal controls
+
+When any signal control changes:
+
+1. Recompute `S0[n]`, `P[n]`, `S[n]`, and `X[n]` using the fixed noise
+   pattern.
+2. Recalculate and display the CWT of the full measured signal.
+3. Update the measured and clean signal traces, both spike-marker positions,
+   and the measured-signal title.
+4. Normalize the heatmap using the currently visible sample-frequency
+   intersection.
+5. Preserve the current plot limits.
+
+Changing spike settings must not change the background sinusoid's frequency
+or phase. Changing background settings must not introduce another event or
+signal component.
+
+### Visible-frequency sliders
+
+When either visible-frequency slider changes:
+
+* update the heatmap's vertical axis limits;
+* maintain the valid, ordered range;
+* update color normalization and the colorbar for the newly visible
+  sample-frequency intersection; and
+* leave the signal, CWT coefficients, and horizontal view unchanged.
+
+These sliders must not recalculate the CWT.
+
+### Zoom and pan
+
+When zooming or panning changes the visible sample range, frequency range,
+or both, update the color limits and colorbar for the new visible
+two-dimensional region. Do not recalculate the CWT.
+
+### Checkboxes
+
+Changing **Clean signal** changes only the clean trace visibility and
+redraws the figure. Changing **CWT spike marker** changes only the CWT
+marker visibility and redraws the figure. Neither checkbox may change signal
+data, coefficients, color normalization, or plot limits, or trigger a CWT
+recalculation.
+
+## 8. Educational progression and interpretation
+
+Encourage users to:
+
+1. Set **Spike amp** to zero and observe the ordinary reference signal and
+   CWT.
+2. Restore a clearly visible spike and inspect the complete waveform.
+3. Examine the CWT without assuming what should appear.
+4. Zoom into `n_spike` in both plots and compare the same sample region.
+5. Increase and decrease spike amplitude.
+6. Make the spike progressively narrower, then somewhat wider.
+7. Move the spike to another position.
+8. Add moderate noise and note which observations remain recognizable.
+9. Ask whether the CWT provides information beyond the original waveform.
+
+Keep the underlying truth explicit: the data contain one continuous
+sinusoid, one localized amplitude disturbance, and optional random noise.
+Do not describe the spike as a frequency or interpret surrounding CWT
+structure as a new sustained oscillation unless such a component is present
+in the signal definition.
+
+## 9. Explicit non-goals
 
 Do not:
 
-- introduce multiple spikes yet;
-- introduce frequency drift;
-- introduce frequency jumps;
-- introduce phase jumps;
-- introduce secondary frequencies;
-- change wavelets;
-- compare wavelets;
-- tune the wavelet for spike detection;
-- introduce DWT;
-- automatically detect the spike;
-- extract CWT ridges;
-- denoise;
-- reconstruct the signal;
-- classify events.
+* introduce multiple spikes;
+* introduce frequency drift, frequency jumps, phase jumps, or secondary
+  frequencies;
+* change or compare wavelets, or tune the CWT specifically for spike
+  detection;
+* introduce DWT;
+* automatically detect or classify the spike;
+* extract CWT ridges;
+* denoise or reconstruct the signal;
+* add selectable colormaps, logarithmic color scaling, percentile clipping,
+  per-frequency normalization, or user controls for color normalization; or
+* add unrelated features.
 
-### 14. Validation
+## 10. Validation
 
 Run the notebook from beginning to end and verify:
 
-- all cells execute without error;
-- spike amplitude zero reproduces the reference case;
-- exactly one spike is introduced;
-- spike position is adjustable;
-- spike amplitude is adjustable;
-- spike width is adjustable;
-- changing spike parameters does not change the underlying sinusoidal frequency or phase behavior;
-- random noise remains reproducible;
-- CWT updates correctly;
-- interactive controls work;
-- zoom and pan work;
-- original waveform and CWT remain horizontally aligned.
+* all cells execute without error and both plots, controls, and colorbar
+  appear;
+* the figure uses `figsize=(8, 4)`, begins at sample range `0` to `10000`,
+  uses the `CWT Freq` label and `viridis`, and places the toolbar on the
+  right;
+* the control pane has two columns, compact vertical spacing, and two
+  side-by-side checkboxes;
+* all sliders use `continuous_update=False` and remain within their
+  specified bounds;
+* zero spike amplitude gives the single-sinusoid reference with the same
+  noise pattern;
+* exactly one Gaussian pulse is present, and its position, amplitude, and
+  width controls update the signal and marker positions;
+* amplitude, frequency, phase, noise, and spike controls recalculate the
+  CWT and update both plots;
+* changing spike controls does not change background frequency or phase;
+* toggling either checkbox changes only visibility and does not recalculate
+  the CWT;
+* changing either visible-frequency slider updates the y-axis and
+  visible-area color normalization without recalculating the CWT, while
+  maintaining a valid frequency range;
+* zooming and panning update color normalization without recalculating the
+  CWT;
+* normalization uses the visible sample-frequency intersection and handles
+  empty, all-zero, constant, and non-finite regions safely; and
+* the signal and heatmap remain horizontally aligned and signal-control
+  changes preserve the current plot limits.
 
-Do not proceed to the combined-realities notebook after completing this notebook.
+Manual verification in the VS Code notebook is recommended for toolbar
+placement and mouse-driven zoom/pan behavior.
+
+

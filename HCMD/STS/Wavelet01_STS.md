@@ -1,125 +1,190 @@
-## STS: Wavelet Notebook 01, Simple Oscillation
+# STS: Wavelet Notebook 01, Simple Oscillation (Revision)
 
-**Goal**
+## Goal
 
-Create a Jupyter Python notebook that demonstrates the Continuous Wavelet Transform (CWT) of a single, perfectly clean sinusoidal signal.
+Specify the current behavior and presentation of the simple-oscillation
+notebook. It demonstrates the Continuous Wavelet Transform (CWT) of one
+perfectly clean sinusoid. The educational purpose is to let users adjust a
+known signal and interpret its corresponding CWT magnitude heatmap, not to
+teach wavelet theory.
 
-The educational purpose is **not to teach wavelet theory**. It is to let the user interactively change a simple known signal and learn how to interpret the corresponding 2-D CWT plot.
+The notebook is `Physics/Wavelet01_SimpleOscillation.ipynb`. This document is
+a separate, revised specification; do not overwrite the original
+`Wavelet01_STS.md`.
 
-### 1. Notebook
+## 1. Signal
 
-Create:
+Generate exactly one sinusoid:
 
-`Wavelet01_SimpleOscillation.ipynb`
+`X[n] = A sin(2 pi f n + phi)`
 
-The notebook must run in VS Code using a Python Jupyter kernel.
+where:
 
-### 2. Signal
+* `N = 10000` and `n = 0 ... N-1`;
+* `A` is amplitude;
+* `f` is normalized frequency in cycles/sample; and
+* `phi` is phase in radians.
 
-Generate
+Use no noise or additional signal components. Initial values must show
+multiple oscillations.
 
-with:
+## 2. Interactive controls
 
-* `N = 10000`
-* sample index `n = 0 ... N-1`
-* adjustable amplitude `A`
-* adjustable normalized frequency `f`, expressed as cycles/sample
-* adjustable phase `phi`
+Use `ipywidgets`. All sliders update on release (`continuous_update=False`).
 
-Choose reasonable initial values so that multiple oscillations are clearly visible.
+Provide these controls:
 
-Do not add any noise or other signal components.
+| Control | Initial value | Bounds | Step |
+|---|---:|---:|---:|
+| Amplitude `A` | `1.0` | `0.0` to `2.0` | `0.1` |
+| Signal frequency `f` | `0.01` | `0.005` to `0.05` cycles/sample | `0.001` |
+| Phase `phi` | `0.0` | `-pi` to `pi` radians | `pi/12` |
+| Minimum visible CWT frequency | `0.0025` | `0.0025` to the current maximum minus one step | `0.0005` |
+| Maximum visible CWT frequency | `0.1` | the current minimum plus one step to `0.1` | `0.0005` |
 
-### 3. Interactive controls
+The CWT frequency controls are visualization controls. Keep the minimum
+strictly below the maximum by at least one slider step. Their bounds must
+adjust with the other slider as needed so that users cannot select an invalid
+range.
 
-Use `ipywidgets`.
+Changing amplitude, signal frequency, or phase regenerates the signal and
+recalculates the CWT. Changing either visible-frequency control changes only
+the heatmap's y-axis limits and its visible-area color normalization; it must
+not recalculate the CWT.
 
-Provide controls for:
+## 3. CWT
 
-* Amplitude
-* Frequency
-* Phase
+Use PyWavelets CWT with the fixed wavelet `cmor1.5-1.0`. Do not expose the
+wavelet as a user-selectable option.
 
-Changing the controls must regenerate both the signal and its CWT visualization.
+Calculate CWT rows for 192 logarithmically spaced normalized frequencies
+between `0.0025` and `0.1` cycles/sample. Use the corresponding PyWavelets
+scales, display physical normalized frequency on the vertical axis, and
+calculate the transform over all 10,000 samples regardless of the visible
+frequency range.
 
-Prefer controls that do not cause unnecessarily expensive continuous CWT recalculation while a slider is being dragged.
+## 4. Visualization
 
-### 4. CWT
+Use interactive Matplotlib support (`%matplotlib widget`) so users can zoom
+and pan in a VS Code notebook. Display two vertically aligned axes that share
+the sample-index axis.
 
-Use PyWavelets CWT.
+### Figure and toolbar
 
-For this notebook, use this wavelet:
+* Use the fixed figure size `figsize=(8, 4)` with constrained layout.
+* Place the interactive Matplotlib toolbar on the **right side** of the
+  figure. It must not cover axis labels or plot content.
+* Keep the figure size and toolbar placement fixed; they are not user
+  controls.
 
-cmor1.5-1.0
+### Top plot: Original signal
 
-Treat this as a **fixed implementation choice**, not something for the user to select or compare.
+* Horizontal axis: sample index `n`.
+* Vertical axis: `X[n]`.
+* Initial horizontal view: samples `0` through `1000`.
+* Keep the signal y-limits fixed at `-2.2` to `2.2`.
+* Show the selected `A`, `f`, and `phi` in the signal plot title after a
+  signal-control change.
 
-Choose a suitable frequency range and resolution for clearly displaying the selected sinusoidal frequency.
+### Bottom plot: CWT Magnitude
 
-Display physical normalized frequency on the vertical axis, not raw wavelet scale.
+* Horizontal axis: the same sample index as the signal plot.
+* Vertical axis: normalized frequency in cycles/sample.
+* Use the y-axis label `CWT Freq`.
+* Initial y-limits come from the minimum and maximum visible CWT frequency
+  slider values (`0.0025` and `0.1` cycles/sample).
+* Show the magnitude of the CWT coefficients as a heatmap, using a fixed
+  `viridis` colormap.
+* Include a colorbar labelled `|CWT coefficients|`.
 
-### 5. Visualization
+The initial horizontal view is `0` through `1000`; users can pan or zoom to
+inspect other parts of the complete signal and transform.
 
-Display two vertically aligned plots:
+## 5. Visible-area color normalization
 
-**Top plot: Original signal**
+The heatmap normalization and colorbar must describe the coefficient
+magnitudes in the currently visible two-dimensional heatmap region, not the
+entire coefficient array.
 
-* horizontal axis: sample index `n`
-* vertical axis: `X[n]`
+Determine the visible coefficients using both:
 
-**Bottom plot: CWT scalogram**
+* sample indices within the current horizontal axis limits; and
+* CWT frequency values within the current vertical axis limits.
 
-* horizontal axis: the same sample index `n`
-* vertical axis: normalized frequency
-* color: magnitude of the CWT coefficients
+Use the minimum and maximum finite magnitudes in that intersection as the
+color limits when they are distinct. Update the colorbar whenever the limits
+change.
 
-The two plots should make it easy to visually associate locations in the original signal with locations in the CWT.
+If the visible region contains no coefficients, use a safe valid fallback
+range. If the visible magnitudes are constant, avoid equal color limits by
+using a safe range (for example, `0` to the positive constant, or `0` to `1`
+when the values are zero). Ignore non-finite magnitudes when determining
+limits.
 
-Use interactive Matplotlib support so the plots can be zoomed and panned in the VS Code notebook.
+## 6. Interactions
 
-### 6. Educational emphasis
+### Zoom and pan
 
-Keep explanatory text short.
+When zooming or panning changes the visible sample or frequency range,
+recompute only the visible subset's color limits and update the colorbar.
+Do not recalculate the CWT as a result of zooming or panning.
 
-The notebook should encourage the user to:
+### Visible-frequency sliders
 
-1. change frequency and observe the original waveform and CWT;
-2. change amplitude and observe the effect;
-3. change phase and observe the effect;
-4. zoom into interesting regions;
-5. form observations from the plots.
+Changing either visible-frequency slider must update the CWT heatmap y-limits
+and normalize the colors using the resulting visible two-dimensional region.
+These controls must not change the signal, the CWT coefficients, or the
+sample-index view.
 
-Do not provide an extensive theoretical explanation of CWT.
+### Signal sliders
 
-### 7. Explicit non-goals
+Changing amplitude, signal frequency, or phase must recalculate the signal
+and CWT, update both plots, and normalize the color range using the currently
+visible CWT area. Preserve the current plot limits, including a y-range
+selected with the visible-frequency sliders or Matplotlib navigation.
 
-Do **not**:
+## 7. Educational emphasis and non-goals
 
-* introduce DWT;
-* compare different wavelets;
-* optimize or search for a better wavelet;
-* introduce noise;
-* introduce frequency drift;
-* introduce frequency jumps;
-* introduce phase jumps within the signal;
-* introduce secondary frequency components;
-* introduce spikes;
-* perform denoising;
-* perform signal reconstruction;
-* add unrelated features.
+Keep explanatory text short. Encourage users to:
 
-Those belong to later notebooks.
+1. change signal frequency and compare the waveform with the CWT band;
+2. change amplitude and observe waveform height and band magnitude;
+3. change phase and observe the waveform and CWT;
+4. adjust the visible CWT frequency range;
+5. zoom or pan to inspect regions; and
+6. form their own observations.
 
-### 8. Validation
+Do not introduce DWT, other wavelets, wavelet selection or optimization,
+noise, drift, jumps, secondary frequencies, spikes, denoising, reconstruction,
+selectable colormaps, logarithmic color scaling, percentile clipping,
+per-frequency normalization, color-normalization controls, or unrelated
+features.
 
-Run the notebook from beginning to end and verify:
+## 8. Validation
 
-* all cells execute without error;
-* the original sinusoidal signal appears;
-* the CWT scalogram appears;
-* the dominant CWT structure corresponds to the selected signal frequency;
-* amplitude, frequency, and phase controls work;
-* both plots update appropriately;
-* plot zoom and pan work.
+Run the notebook from beginning to end and report what was actually tested.
+Identify any behavior that still requires manual verification.
+
+Verify:
+
+* all cells execute without error, and both plots and the colorbar appear;
+* the signal contains only the specified sinusoid and has 10,000 samples;
+* the dominant CWT band corresponds to the selected signal frequency;
+* amplitude, signal frequency, and phase changes update the signal and CWT;
+* both visible-frequency sliders update the y-axis and preserve a valid
+  minimum-less-than-maximum range;
+* visible-frequency slider changes do not recalculate the CWT;
+* slider changes, zooming, and panning use the currently visible
+  two-dimensional coefficient region for color normalization;
+* zooming and panning update the colorbar without recalculating the CWT;
+* signal-control changes preserve the visible plot range and normalize the
+  regenerated CWT for that range;
+* empty, zero-valued, constant-valued, or non-finite visible regions do not
+  cause errors or invalid color limits;
+* the figure uses `figsize=(8, 4)`, the CWT y-axis label is `CWT Freq`, and
+  the toolbar is on the right without obscuring plot content.
+
+Manual verification in the VS Code notebook is recommended for toolbar
+placement and interactive zoom/pan behavior.
 
 Do not proceed to a more complicated signal after completing this notebook.
